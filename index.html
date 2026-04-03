@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Блокнот Сберкотики</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar sidebar-left">
+            <div class="sidebar-header">
+                <button class="icon-btn" id="menu-toggle" title="Меню">☰</button>
+                <button class="icon-btn" id="settings-toggle" title="Настройки">⚙️</button>
+            </div>
+
+            <div class="sidebar-action" style="margin-bottom: 20px;">
+                <button class="check-btn" id="fix-site-btn" style="font-size: 0.8rem; background: var(--accent-red); line-height: 1.2;">
+                    ИСПРАВИТЬ САЙТ
+                </button>
+            </div>
+            
+            <div class="sidebar-content">
+                <div class="expandable-section hidden" id="menu-tabs">
+                    <div class="section-title">Разделы</div>
+                    <div class="tabs-grid">
+                        <button class="tab-btn" data-tab="1">1</button>
+                        <button class="tab-btn" data-tab="2">2</button>
+                        <button class="tab-btn" data-tab="3">3</button>
+                        <button class="tab-btn" data-tab="4">4</button>
+                    </div>
+                </div>
+
+                <div class="expandable-section hidden" id="settings-block">
+                    <div class="section-title">Настройки</div>
+                    <div class="settings-list">
+                        <div class="settings-item">
+                            <span>Тема оформления</span>
+                            <div class="toggle-switch" id="theme-toggle"></div>
+                        </div>
+                        <div class="settings-item">
+                            <button class="check-btn" id="reset-coins" style="width: 100%; margin: 0; background: var(--accent-red);">Сбросить прогресс</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="notebook-area">
+            <div class="notebook" id="notebook">
+                <div class="flipping-page" id="flipping-page">
+                    <div class="flip-front"></div>
+                    <div class="flip-back"></div>
+                    <div class="flip-shadow"></div>
+                </div>
+
+                <div class="page page-left" id="page-left">
+                    <div class="page-content">
+                        <h2 id="left-title">Страница 1</h2>
+                        <div class="text-container" id="left-text">Загрузка...</div>
+                    </div>
+                    <div class="coins-area"></div>
+                    <div class="page-number">1</div>
+                    <div class="page-corner corner-left" id="btn-back">
+                        <div class="corner-circle"></div>
+                    </div>
+                </div>
+
+                <div class="divider-spine">
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                    <div class="spine-ring"></div>
+                </div>
+
+                <div class="page page-right" id="page-right">
+                    <div class="page-content">
+                        <h2 id="right-title">Страница 2</h2>
+                        <div class="text-container" id="right-text">Загрузка...</div>
+                    </div>
+                    <div class="coins-area"></div>
+                    <div class="page-number">2</div>
+                    <div class="page-corner corner-right" id="btn-forward">
+                        <div class="corner-circle"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <aside class="sidebar sidebar-right">
+            <div class="sidebar-top">
+                <div class="section-title">ТУТ ПОКА ПУСТО</div>
+            </div>
+            
+            <div class="sidebar-bottom">
+                <button class="check-btn" id="collect-all" style="width: 100%; margin-bottom: 20px; background: var(--accent-blue); display: none;">Собрать все</button>
+                <div class="wallet-area">
+                    <div class="wallet" id="wallet">👛</div>
+                    <div class="coin-counter">
+                        <span id="coin-count">0</span>
+                        <div class="css-coin-small"></div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+    <button id="btn-back-to-notebook" class="back-to-notebook-btn">← Вернуться в Блокнот</button>
+    <script src="script.js"></script>
+</body>
+</html>

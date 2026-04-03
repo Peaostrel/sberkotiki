@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор — СберКотики</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- CodeMirror Core (cdnjs) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.11/codemirror.min.css">
+    <!-- CodeMirror Theme -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.11/theme/material-ocean.min.css">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #0e1117;
+            --surface: #161b22;
+            --surface2: #1c2230;
+            --border: #30363d;
+            --accent: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-yellow: #d29922;
+            --accent-red: #f85149;
+            --accent-purple: #bc8cff;
+            --text: #e6edf3;
+            --text-dim: #8b949e;
+            --tab-html: #e34c26;
+            --tab-css: #264de4;
+            --tab-js: #f0db4f;
+            --radius: 6px;
+        }
+
+        html, body {
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            overflow: hidden;
+        }
+
+        .app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            height: 50px;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .topbar-logo {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--text);
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .topbar-logo .badge {
+            background: var(--accent-red);
+            color: #fff;
+            font-size: 0.6rem;
+            padding: 2px 6px;
+            border-radius: 3px;
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+
+        .topbar-sep {
+            width: 1px;
+            height: 24px;
+            background: var(--border);
+        }
+
+        .topbar-file {
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            flex: 1;
+        }
+
+        .topbar-file span {
+            color: var(--accent);
+        }
+
+        .topbar-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: var(--radius);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.15s;
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: var(--accent-green);
+            color: #000;
+            border-color: var(--accent-green);
+        }
+
+        .btn-primary:hover {
+            background: #4fc562;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(63,185,80,0.3);
+        }
+
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--text-dim);
+            border-color: var(--border);
+        }
+
+        .btn-ghost:hover {
+            color: var(--text);
+            border-color: #58a6ff55;
+            background: rgba(88,166,255,0.07);
+        }
+
+        .btn-view {
+            background: transparent;
+            color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .btn-view:hover {
+            background: rgba(88,166,255,0.1);
+            transform: translateY(-1px);
+        }
+
+        .main-area {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .editor-panel {
+            display: flex;
+            flex-direction: column;
+            width: 55%;
+            min-width: 340px;
+            border-right: 1px solid var(--border);
+            background: var(--bg);
+        }
+
+        .lang-tabs {
+            display: flex;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 12px;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .lang-tab {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            border-bottom: 2px solid transparent;
+            transition: all 0.15s;
+            user-select: none;
+            position: relative;
+            top: 1px;
+        }
+
+        .lang-tab:hover { color: var(--text); }
+
+        .lang-tab.active { border-bottom-color: currentColor; }
+
+        .lang-tab[data-lang="html"] { color: var(--tab-html); }
+        .lang-tab[data-lang="html"]:not(.active) { color: #884433; }
+        .lang-tab[data-lang="css"] { color: var(--tab-css); }
+        .lang-tab[data-lang="css"]:not(.active) { color: #334488; }
+        .lang-tab[data-lang="js"] { color: var(--tab-js); }
+        .lang-tab[data-lang="js"]:not(.active) { color: #887733; }
+
+        .tab-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .editor-wrap {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .editor-area {
+            position: absolute;
+            inset: 0;
+            display: flex;
+        }
+
+        .line-numbers {
+            background: var(--bg);
+            color: var(--text-dim);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            line-height: 22px;
+            padding: 16px 10px 16px 16px;
+            text-align: right;
+            user-select: none;
+            border-right: 1px solid var(--border);
+            min-width: 52px;
+            overflow: hidden;
+            flex-shrink: 0;
+            white-space: pre;
+        }
+
+        .code-editor {
+            flex: 1;
+            height: 100%;
+        }
+
+        /* CUSTOM CODEMIRROR STYLES */
+        .CodeMirror {
+            height: 100% !important;
+            width: 100% !important;
+            font-family: 'JetBrains Mono', monospace !important;
+            font-size: 13px !important;
+            line-height: 1.6 !important;
+        }
+
+        .CodeMirror-lines { padding: 16px 0 !important; }
+        .CodeMirror-gutters { background: var(--bg) !important; border-right: 1px solid var(--border) !important; padding-right: 8px !important; }
+        .CodeMirror-linenumber { color: var(--text-dim) !important; font-family: 'JetBrains Mono', monospace !important; }
+        .CodeMirror-cursor { border-left: 2px solid var(--accent) !important; }
+        .CodeMirror-selected { background: rgba(88, 166, 255, 0.2) !important; }
+        .CodeMirror-focused .CodeMirror-selected { background: rgba(88, 166, 255, 0.4) !important; }
+        .cm-s-material-ocean .CodeMirror-activeline-background { background: rgba(88,166,255,0.05) !important; }
+
+        .code-editor::-webkit-scrollbar { width: 6px; height: 6px; }
+        .code-editor::-webkit-scrollbar-track { background: var(--bg); }
+        .code-editor::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+        .code-editor::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+        .editor-statusbar {
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 5px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            color: var(--text-dim);
+            font-family: 'JetBrains Mono', monospace;
+            flex-shrink: 0;
+        }
+
+        .status-lang {
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .status-saved {
+            color: var(--accent-green);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .status-saved.unsaved { color: var(--accent-yellow); }
+
+        .preview-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg);
+            overflow: hidden;
+        }
+
+        .preview-header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .preview-title {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .preview-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .preview-url {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 4px 14px;
+            font-size: 0.72rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-dim);
+        }
+
+        .preview-frame {
+            flex: 1;
+            width: 100%;
+            border: none;
+            background: #fff;
+        }
+
+        .bottom-tabs {
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 0;
+            flex-shrink: 0;
+        }
+
+        .bottom-tab {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            border-top: 2px solid transparent;
+            transition: all 0.15s;
+            user-select: none;
+        }
+
+        .bottom-tab:not(:last-child) {
+            border-right: 1px solid var(--border);
+        }
+
+        .bottom-tab:hover {
+            color: var(--text);
+            background: rgba(255,255,255,0.03);
+        }
+
+        .bottom-tab.active {
+            color: var(--text);
+            background: rgba(255,255,255,0.04);
+            border-top-color: var(--accent);
+        }
+
+        .bottom-tab[data-lang="html"].active { border-top-color: var(--tab-html); color: var(--tab-html); }
+        .bottom-tab[data-lang="css"].active  { border-top-color: var(--tab-css);  color: var(--tab-css);  }
+        .bottom-tab[data-lang="js"].active   { border-top-color: var(--tab-js);   color: var(--tab-js);   }
+
+        .tab-icon { font-size: 1rem; }
+
+        .toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: var(--accent-green);
+            color: #000;
+            font-weight: 700;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            opacity: 0;
+            transition: all 0.3s;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .resizer {
+            width: 4px;
+            background: var(--border);
+            cursor: col-resize;
+            flex-shrink: 0;
+            transition: background 0.15s;
+        }
+
+        .resizer:hover, .resizer.dragging {
+            background: var(--accent);
+        }
+
+        .dot-unsaved {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent-yellow);
+            margin-left: 4px;
+        }
+
+        /* DEBUGGER REPORT STYLES */
+        .debugger-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 280px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .debugger-panel.minimized {
+            transform: translateY(calc(100% - 40px));
+        }
+
+        .debugger-header {
+            background: var(--surface2);
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .debugger-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .debugger-body {
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .debug-task {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            transition: color 0.2s;
+        }
+
+        .debug-task.done {
+            color: var(--accent-green);
+        }
+
+        .task-check {
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--border);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+
+        .debug-task.done .task-check {
+            background: var(--accent-green);
+            border-color: var(--accent-green);
+            color: #000;
+        }
+
+        .debugger-footer {
+            padding: 8px 15px;
+            background: rgba(0,0,0,0.2);
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            text-align: center;
+            border-top: 1px solid var(--border);
+        }
+
+        .task-hint {
+            margin-left: auto;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 700;
+        }
+
+        .task-hint:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(88,166,255,0.1);
+        }
+
+        .hint-popup {
+            position: absolute;
+            background: var(--surface2);
+            border: 1px solid var(--accent);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            width: 200px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            z-index: 1100;
+            display: none;
+            pointer-events: none;
+        }
+
+        /* ПОДСВЕТКА СТРОКИ */
+        .line-highlight {
+            background: rgba(88, 166, 255, 0.3) !important;
+            border-left: 3px solid var(--accent) !important;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app">
+
+    <div class="topbar">
+        <div class="topbar-logo">
+            ⚙ Редактор
+            <span class="badge" style="background: var(--accent-green); color: #000;">ОБНОВЛЕН</span>
+        </div>
+        <div class="topbar-sep"></div>
+        <div class="topbar-file">
+            broken.html · <span id="file-indicator">локальное хранилище</span>
+        </div>
+        <div class="topbar-actions">
+            <a class="btn btn-ghost" href="../index.html" style="background: rgba(255,255,255,0.05);">← Блокнот</a>
+            <div class="topbar-sep"></div>
+            <button class="btn btn-ghost" id="btn-debugger" title="Показать отчет отладчика (баги)">🐞 Отладчик</button>
+            <div class="topbar-sep"></div>
+            <button class="btn btn-ghost" id="btn-undo" title="Отменить (Ctrl+Z)">↩ Отменить</button>
+            <button class="btn btn-ghost" id="btn-redo" title="Вернуть (Ctrl+Y)">↪ Вернуть</button>
+            <div class="topbar-sep"></div>
+            <button class="btn btn-ghost" id="btn-link" title="Привязать реальный файл broken.html">🔗 Привязать файл</button>
+            <button class="btn btn-ghost" id="btn-reset" title="Сбросить к оригиналу">↺ Сброс</button>
+            <button class="btn btn-primary" id="btn-save">💾 Сохранить</button>
+            <a class="btn btn-view" href="broken.html" target="_blank" id="btn-goto">👁 Смотреть сайт</a>
+        </div>
+    </div>
+
+    <div class="main-area">
+
+        <div class="editor-panel" id="editor-panel">
+
+            <div class="lang-tabs">
+                <div class="lang-tab active" data-lang="html">
+                    <div class="tab-dot"></div> HTML
+                </div>
+                <div class="lang-tab" data-lang="css">
+                    <div class="tab-dot"></div> CSS
+                </div>
+                <div class="lang-tab" data-lang="js">
+                    <div class="tab-dot"></div> JS
+                </div>
+            </div>
+
+            <div class="editor-wrap">
+                <div class="editor-area" id="editor-area">
+                    <textarea class="code-editor" id="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                </div>
+            </div>
+
+            <div class="editor-statusbar">
+                <span>
+                    <span class="status-lang" id="status-lang">HTML</span>
+                    · JetBrains Mono · UTF-8
+                </span>
+                <span class="status-saved" id="status-saved">✓ Сохранено</span>
+            </div>
+
+            <div class="bottom-tabs">
+                <div class="bottom-tab active" data-lang="html">
+                    <span class="tab-icon">🌐</span> HTML
+                </div>
+                <div class="bottom-tab" data-lang="css">
+                    <span class="tab-icon">🎨</span> CSS
+                </div>
+                <div class="bottom-tab" data-lang="js">
+                    <span class="tab-icon">⚡</span> JS
+                </div>
+            </div>
+        </div>
+
+        <div class="resizer" id="resizer"></div>
+
+        <div class="preview-panel" id="preview-panel">
+            <div class="preview-header">
+                <div class="preview-title">
+                    <div class="preview-indicator"></div>
+                    Превью
+                </div>
+                <div class="preview-url">broken.html</div>
+                <button class="btn btn-ghost" id="btn-refresh" style="padding:5px 10px;font-size:0.75rem;">⟳ Обновить</button>
+            </div>
+            <iframe class="preview-frame" id="preview-frame" title="Preview"></iframe>
+
+            <!-- DEBUGGER PANEL -->
+            <div class="debugger-panel" id="debugger-panel">
+                <div class="debugger-header" id="debugger-header">
+                    <div class="debugger-title">🐞 Отчёт отладчика</div>
+                    <div class="debugger-toggle">▼</div>
+                </div>
+                <div class="debugger-body">
+                    <div class="debug-task" id="task-cursor">
+                        <div class="task-check"></div> 
+                        <span>Исправить курсор ожидания</span>
+                        <div class="task-hint" title="Показать подсказку" onclick="showHint('cursor')">?</div>
+                    </div>
+                    <div class="debug-task" id="task-layout">
+                        <div class="task-check"></div> 
+                        <span>Масштаб и ширина сайта</span>
+                        <div class="task-hint" title="Показать подсказку" onclick="showHint('layout')">?</div>
+                    </div>
+                    <div class="debug-task" id="task-header">
+                        <div class="task-check"></div> 
+                        <span>Хедер (индекс и анимация)</span>
+                        <div class="task-hint" title="Показать подсказку" onclick="showHint('header')">?</div>
+                    </div>
+                    <div class="debug-task" id="task-grid">
+                        <div class="task-check"></div> 
+                        <span>Наклон сетки товаров</span>
+                        <div class="task-hint" title="Показать подсказку" onclick="showHint('grid')">?</div>
+                    </div>
+                    <div class="debug-task" id="task-text">
+                        <div class="task-check"></div> 
+                        <span>Белый текст и размер цен</span>
+                        <div class="task-hint" title="Показать подсказку" onclick="showHint('text')">?</div>
+                    </div>
+                    <div class="debug-task" id="task-logic">
+                        <div class="task-check"></div> 
+                        <span>Логика корзины и ID</span>
+                        <div class="task-hint" title="Показать подсказку" onclick="showHint('logic')">?</div>
+                    </div>
+                </div>
+                <div class="debugger-footer" id="debugger-footer">Выполнено: 0 / 6</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div class="toast" id="toast">✓ Изменения сохранены!</div>
+
+<!-- CodeMirror Libs (CDNJS) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/search/searchcursor.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/search/match-highlighter.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/htmlmixed/htmlmixed.min.js"></script>
+
+<script src="defaultCode.js"></script>
+
+<script>
+// ЭТАЛОННЫЙ СЛОМАННЫЙ КОД (НИКОГДА НЕ МЕНЯЕТСЯ)
+const INITIAL_BROKEN_HTML = `<!DOCTYPE ht${'/'}ml>
+<ht${'/'}ml lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Зелёный Росток — Магазин семян</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Playfair+Display:wght@700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2e7d32;
+            --primary-light: #4caf50;
+            --bg: #f5fdf5;
+            --dark: #1b301b;
+            --accent: #ffeb3b;
+            --text-main: #333;
+            --card-bg: #fff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            /* TODO: Убрать этот глобальный курсор перед публикацией! */
+            cursor: wait !important;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            line-height: 1.6;
+            overflow-x: hidden;
+            /* FIXME: Исправить кривой масштаб и наклон страницы */
+            transform: scale(0.85) rotate(-0.5deg);
+            transform-origin: top left;
+            width: 118%;
+        }
+
+        header {
+            background: #fff;
+            padding: 20px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            position: sticky;
+            top: 0;
+            z-index: -10;
+            animation: header-jitter 3s infinite;
+        }
+
+        @keyframes header-jitter {
+            0%, 90%, 100% {
+                transform: none;
+            }
+            91% {
+                transform: translate(-2px, 1px) rotate(0.1deg);
+            }
+            93% {
+                transform: translate(2px, -1px) rotate(-0.1deg);
+            }
+            95% {
+                transform: translate(-1px, 2px);
+            }
+        }
+
+        .logo {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.8rem;
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .nav-links a {
+            margin-left: 25px;
+            text-decoration: none;
+            color: var(--dark);
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .hero {
+            padding: 80px 50px;
+            text-align: center;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            border-bottom-left-radius: 50% 20px;
+            border-bottom-right-radius: 50% 20px;
+        }
+
+        .hero h1 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            color: var(--dark);
+        }
+
+        .products-grid {
+            padding: 50px;
+            display: block;
+            max-width: 1200px;
+            margin: 50px auto;
+            transform: skewY(-5deg) translateY(30px);
+            background: rgba(255, 0, 0, 0.05);
+        }
+
+        .product-card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
+            transition: transform 0.3s;
+            margin-bottom: 20px;
+            border: 1px solid #eee;
+            margin-left: -50px;
+            width: 500px;
+        }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .product-img {
+            width: 80px;
+            height: 80px;
+            background: #f0f0f0;
+            border-radius: 50%;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+        }
+
+        .product-title {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            color: var(--dark);
+        }
+
+        .product-desc {
+            font-size: 0.85rem;
+            /* BUG: Текст сливается с фоном, надо перекрасить (или убрать инлайновые стили) */
+            color: #fff;
+            background: #fff;
+            margin-bottom: 20px;
+        }
+
+        .price {
+            font-weight: 800;
+            color: var(--primary);
+            /* TODO: Слишком мелкая цена, нужно увеличить до 1.2rem */
+            font-size: 0.1rem;
+            margin-bottom: 15px;
+        }
+
+        .buy-btn {
+            background: #ff00ff;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: cell;
+            font-family: "Comic Sans MS", cursive;
+            width: 100%;
+            font-weight: 700;
+        }
+
+        .cart-status {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--dark);
+            color: #fff;
+            padding: 15px 25px;
+            border-radius: 50px;
+            font-weight: 700;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .btn-edit {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            padding: 12px 20px;
+            border-radius: 50px;
+            font-weight: 700;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .btn-edit:hover {
+            transform: translateY(-2px);
+            background: var(--primary-light);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">🌿 Зелёный Росток</div>
+        <nav class="nav-links">
+            <a href="#">Главная</a>
+            <a href="#">Каталог</a>
+            <a href="#">Контакты</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <h1>Время рассады!</h1>
+        <p>Выбирайте экологически чистые семена для вашего огорода</p>
+    </section>
+
+    <main class="products-grid">
+        <div class="product-card">
+            <div class="product-img">🍅</div>
+            <h3 class="product-title">Томат "Бычье Сердце"</h3>
+            <p class="product-desc">Мясистые и очень сладкие плоды для ваших салатов.</p>
+            <div class="price">120 ₽</div>
+            <button class="buy-btn" onclick="addToCart()">В КОРЗИНУ</button>
+        </div>
+
+        <div class="product-card">
+            <div class="product-img">🥒</div>
+            <h3 class="product-title">Огурец "Хрустящий"</h3>
+            <p class="product-desc">Высокая урожайность и отличный вкус без горечи.</p>
+            <div class="price">85 ₽</div>
+            <button class="buy-btn" onclick="addToCart()">В КОРЗИНУ</button>
+        </div>
+
+        <div class="product-card">
+            <div class="product-img">🌿</div>
+            <h3 class="product-title">Базилик "Фиолетовый"</h3>
+            <p class="product-desc">Ароматный сорт для изысканных блюд и соусов.</p>
+            <div class="price">45 ₽</div>
+            <button class="buy-btn" onclick="addToCart()">В КОРЗИНУ</button>
+        </div>
+    </main>
+
+    <a href="editor.html?autoload=broken.html" class="btn-edit">
+        ⚙ Исправить сайт
+    </a>
+
+    <div class="cart-status">
+        🛒 Корзина: <span id="cart-count-display">0</span>
+    </div>
+
+    <sc${'r'}ipt>
+        let count = 0;
+
+        function show_sparkles() {
+            // Заглушка для визуального эффекта (бага с этим нет)
+        }
+
+        function addToCart() {
+            try {
+                count = (count + 1) * 2;
+
+                if (count > 20) {
+                    alert("CRITICAL ERROR: Seed bin overflow!");
+                    count = 0;
+                }
+
+                const display = document.getElementById('cart-count-display');
+                if (display) {
+                    display.innerText = count;
+                } else {
+                    show_visual_error("ERROR: Element #cart-count-display not found! Logic mismatch.");
+                }
+
+                show_sparkles();
+            } catch (e) {
+                show_visual_error("JS EXCEPTION: " + e.message);
+            }
+        }
+
+        function show_visual_error(msg) {
+            let container = document.getElementById('error-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'error-container';
+                container.style = "position:fixed; top:20px; right:20px; background:#f44336; color:white; padding:15px; border-radius:5px; z-index:9999; font-family:monospace; box-shadow:0 10px 30px rgba(0,0,0,0.5);";
+                document.body.appendChild(container);
+            }
+            container.innerText = msg;
+        }
+    </sc${'r'}ipt>
+</bo${'d'}y>
+</ht${'m'}l>`;
+
+const STORAGE_KEY = 'sbercotiki_broken_';
+
+function extractParts(fullHtml) {
+    let html = fullHtml;
+    let css = '';
+    let js = '';
+
+    const styleMatch = html.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+    if (styleMatch) {
+        css = styleMatch[1].trim();
+        html = html.replace(styleMatch[0], '<!-- [CSS moved to tab] -->');
+    }
+
+    const scriptRegex = /<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi;
+    let scriptMatch;
+    let extractedJs = [];
+    
+    while ((scriptMatch = scriptRegex.exec(html)) !== null) {
+        extractedJs.push(scriptMatch[1].trim());
+    }
+    
+    if (extractedJs.length > 0) {
+        js = extractedJs.join('\n\n');
+        html = html.replace(scriptRegex, '<!-- [JS moved to tab] -->');
+    }
+
+    return { html, css, js };
+}
+
+const initialParts = extractParts(window.INITIAL_BROKEN_HTML || "");
+console.log("📦 [INIT] Исходные части кода:", { html: !!initialParts.html, css: !!initialParts.css, js: !!initialParts.js });
+
+const DEFAULTS = {
+    html: initialParts.html || "<h1>Error: HTML not loaded</h1>",
+    css: initialParts.css || "/* Напишите сюда свои стили */\nbody { font-family: 'Inter', sans-serif; }",
+    js: initialParts.js || "console.log('Живое превью активно');"
+};
+
+let currentLang = 'html';
+let savedState = { html: '', css: '', js: '' };
+let currentCode = { html: '', css: '', js: '' };
+let unsaved = { html: false, css: false, js: false };
+let fileHandle = null;
+
+const fileIndicator = document.getElementById('file-indicator');
+
+
+
+function combineParts(html, css, js) {
+    let combined = html;
+
+    combined = combined.replace(/<!-- \[CSS moved to tab\] -->/g, '');
+    combined = combined.replace(/<!-- \[JS moved to tab\] -->/g, '');
+
+    if (css.trim()) {
+        const styleTag = `\n<style>\n${css}\n</style>\n`;
+        if (combined.includes('</' + 'head>')) {
+            combined = combined.replace('</' + 'head>', styleTag + '</' + 'head>');
+        } else {
+            combined = styleTag + combined;
+        }
+    }
+
+    if (js.trim()) {
+        const scriptTag = '\n' + '<script' + '>\n' + js + '\n</sc' + 'ript>\n';
+        if (combined.includes('</' + 'body>')) {
+            combined = combined.replace('</' + 'body>', scriptTag + '</' + 'body>');
+        } else {
+            combined += scriptTag;
+        }
+    }
+
+    return combined;
+}
+
+async function linkFile() {
+    try {
+        const [handle] = await window.showOpenFilePicker({
+            types: [{
+                description: 'HTML Файлы',
+                accept: { 'text/html': ['.html'] },
+            }],
+            multiple: false
+        });
+        fileHandle = handle;
+        
+        const file = await handle.getFile();
+        const content = await file.text();
+        
+        if (content) {
+            const parts = extractParts(content);
+            currentCode.html = parts.html;
+            currentCode.css = parts.css || currentCode.css;
+            currentCode.js = parts.js || currentCode.js;
+
+            if (cm && cm.setValue) cm.setValue(currentCode[currentLang]);
+            else editor.value = currentCode[currentLang];
+            
+            updatePreview();
+            showToast('✓ Файл привязан и разделен на вкладки!');
+        }
+
+        fileIndicator.textContent = '🔗 ПРИВЯЗАН: ' + handle.name;
+        fileIndicator.style.color = 'var(--accent-green)';
+    } catch (e) {
+        console.warn('File link cancelled or failed', e);
+    }
+}
+
+document.getElementById('btn-link').addEventListener('click', linkFile);
+
+function loadState() {
+    let anySaved = false;
+    ['html','css','js'].forEach(lang => {
+        const saved = localStorage.getItem(STORAGE_KEY + lang);
+        if (saved !== null && saved !== "") { // Исправлена проверка пустых данных
+            currentCode[lang] = saved;
+            anySaved = true;
+        } else {
+            currentCode[lang] = DEFAULTS[lang];
+        }
+    });
+
+    if (!anySaved) {
+        let rawHtml = window.INITIAL_BROKEN_HTML || "";
+        
+        if (rawHtml.length < 100 && window.INITIAL_BROKEN_HTML_B64) {
+            try {
+                const binary = atob(window.INITIAL_BROKEN_HTML_B64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                rawHtml = new TextDecoder().decode(bytes);
+            } catch (e) { console.error(e); }
+        }
+
+        if (rawHtml && rawHtml.trim() !== "") {
+            const parts = extractParts(rawHtml);
+            currentCode.html = parts.html || DEFAULTS.html;
+            currentCode.css = parts.css || DEFAULTS.css;
+            currentCode.js = parts.js || DEFAULTS.js;
+        }
+    }
+
+    ['html','css','js'].forEach(lang => {
+        savedState[lang] = currentCode[lang];
+    });
+}
+
+function saveState() {
+    ['html','css','js'].forEach(lang => {
+        localStorage.setItem(STORAGE_KEY + lang, currentCode[lang]);
+        savedState[lang] = currentCode[lang];
+        unsaved[lang] = false;
+    });
+
+    const notebookRaw = localStorage.getItem('notebookState');
+    if (notebookRaw) {
+        try {
+            const state = JSON.parse(notebookRaw);
+            state.debugCode = {
+                html: currentCode.html,
+                css: currentCode.css,
+                js: currentCode.js
+            };
+            localStorage.setItem('notebookState', JSON.stringify(state));
+        } catch (e) { console.error('Notebook sync failed', e); }
+    }
+}
+
+const editor = document.getElementById('code-editor');
+const statusLang = document.getElementById('status-lang');
+const statusSaved = document.getElementById('status-saved');
+const preview = document.getElementById('preview-frame');
+const toast = document.getElementById('toast');
+const langTabs = document.querySelectorAll('.lang-tab');
+const bottomTabs = document.querySelectorAll('.bottom-tab');
+let cm = null;
+
+// 1. ЗАГРУЖАЕМ ДАННЫЕ
+loadState();
+initAutoload();
+
+// 2. ИНИЦИАЛИЗИРУЕМ РЕДАКТОР
+try {
+    if (typeof CodeMirror !== 'undefined') {
+        cm = CodeMirror.fromTextArea(editor, {
+            mode: "text/html",
+            theme: "material-ocean",
+            lineNumbers: true,
+            lineWrapping: false,
+            tabSize: 2,
+            indentWithTabs: false,
+            viewportMargin: Infinity
+        });
+
+        // ПРИКРЕПЛЯЕМ СЛУШАТЕЛЬ СРАЗУ
+        cm.on('change', () => {
+            currentCode[currentLang] = cm.getValue();
+            unsaved[currentLang] = currentCode[currentLang] !== savedState[currentLang];
+            updateStatusBar();
+            updatePreview(); 
+        });
+
+        // Создаем отдельные документы для каждой вкладки
+        try {
+            window.editorDocs = {
+                html: CodeMirror.Doc(currentCode.html || "", "text/html"),
+                css: CodeMirror.Doc(currentCode.css || "", "text/css"),
+                js: CodeMirror.Doc(currentCode.js || "", "javascript")
+            };
+            cm.swapDoc(window.editorDocs[currentLang]);
+        } catch (docErr) {
+            console.warn("Advanced editor features (Docs) failed:", docErr);
+        }
+    } else {
+        throw new Error("CodeMirror failed to load.");
+    }
+} catch (e) {
+    console.error("Editor init failed: ", e);
+    editor.style.display = 'block';
+    editor.addEventListener('input', () => {
+        currentCode[currentLang] = editor.value;
+        unsaved[currentLang] = currentCode[currentLang] !== savedState[currentLang];
+        updateStatusBar();
+        updatePreview();
+    });
+}
+
+if (cm && cm.setValue) cm.setValue(currentCode[currentLang]);
+else editor.value = currentCode[currentLang];
+
+if (cm && cm.refresh) setTimeout(() => cm.refresh(), 100);
+updateStatusBar();
+updatePreview();
+
+function switchLang(lang) {
+    if (cm && cm.getValue) currentCode[currentLang] = cm.getValue();
+    else currentCode[currentLang] = editor.value;
+
+    if (currentCode[currentLang] !== savedState[currentLang]) {
+        unsaved[currentLang] = true;
+    }
+
+    currentLang = lang;
+    
+    if (cm && cm.swapDoc) {
+        if (window.editorDocs && window.editorDocs[lang]) {
+            cm.swapDoc(window.editorDocs[lang]);
+        } else {
+            const modeMap = { 'html': 'text/html', 'css': 'text/css', 'js': 'javascript' };
+            cm.setOption('mode', modeMap[lang]);
+            cm.setValue(currentCode[lang]);
+        }
+        setTimeout(() => cm.refresh(), 1);
+        cm.focus();
+    } else {
+        editor.value = currentCode[lang];
+        editor.focus();
+    }
+
+    updateStatusBar();
+    updatePreview();
+}
+
+function updateStatusBar() {
+    statusLang.textContent = currentLang.toUpperCase();
+    const anyUnsaved = Object.values(unsaved).some(v => v);
+    if (anyUnsaved) {
+        statusSaved.textContent = '● Несохранённые изменения';
+        statusSaved.className = 'status-saved unsaved';
+    } else {
+        statusSaved.textContent = '✓ Сохранено';
+        statusSaved.className = 'status-saved';
+    }
+}
+
+function updatePreview() {
+    let htmlContent = combineParts(currentCode.html, currentCode.css, currentCode.js);
+    
+    const hideBtnStyle = '\n<style>.btn-edit { display: none !important; }</style>\n';
+    if (htmlContent.includes('</' + 'head>')) {
+        htmlContent = htmlContent.replace('</' + 'head>', hideBtnStyle + '</' + 'head>');
+    } else {
+        htmlContent = hideBtnStyle + htmlContent;
+    }
+
+    // Используем srcdoc для надежности в локальном режиме (file://)
+    preview.srcdoc = htmlContent;
+}
+
+// Shortcuts
+document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        doSave();
+    }
+});
+
+function setActiveTabs(lang) {
+    langTabs.forEach(t => t.classList.toggle('active', t.dataset.lang === lang));
+    bottomTabs.forEach(t => t.classList.toggle('active', t.dataset.lang === lang));
+}
+
+langTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+        setActiveTabs(tab.dataset.lang);
+        switchLang(tab.dataset.lang);
+    });
+});
+
+bottomTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+        setActiveTabs(tab.dataset.lang);
+        switchLang(tab.dataset.lang);
+    });
+});
+
+async function doSave() {
+    if (cm && cm.getValue) currentCode[currentLang] = cm.getValue();
+    else currentCode[currentLang] = editor.value;
+
+    saveState();
+    
+    let fileSaved = false;
+    if (fileHandle) {
+        try {
+            const fullContent = combineParts(currentCode.html, currentCode.css, currentCode.js);
+            const writable = await fileHandle.createWritable();
+            await writable.write(fullContent);
+            await writable.close();
+            fileSaved = true;
+        } catch (e) {
+            console.error('Failed to save to file', e);
+            showToast('⚠ Ошибка доступа к файлу!');
+        }
+    }
+
+    updateStatusBar();
+    updatePreview();
+    if (fileSaved) showToast('✓ Файл ' + fileHandle.name + ' обновлен!');
+    else showToast('✓ Сохранено локально в браузере');
+}
+
+document.getElementById('btn-save').addEventListener('click', doSave);
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+    if (confirm('Сбросить ' + currentLang.toUpperCase() + ' к оригиналу?')) {
+        currentCode[currentLang] = DEFAULTS[currentLang];
+        if (cm && cm.setValue) cm.setValue(currentCode[currentLang]);
+        else editor.value = currentCode[currentLang];
+        
+        savedState[currentLang] = DEFAULTS[currentLang];
+        localStorage.setItem(STORAGE_KEY + currentLang, DEFAULTS[currentLang]);
+        unsaved[currentLang] = false;
+        updateStatusBar();
+        updatePreview();
+        showToast('↺ Сброшено к оригиналу');
+    }
+});
+
+document.getElementById('btn-refresh').addEventListener('click', () => {
+    if (cm && cm.getValue) currentCode[currentLang] = cm.getValue();
+    else currentCode[currentLang] = editor.value;
+    updatePreview();
+});
+
+document.getElementById('btn-undo').addEventListener('click', () => { if (cm) cm.undo(); });
+document.getElementById('btn-redo').addEventListener('click', () => { if (cm) cm.redo(); });
+
+document.getElementById('btn-goto').addEventListener('click', (e) => {
+    e.preventDefault();
+    let htmlContent = combineParts(currentCode.html, currentCode.css, currentCode.js);
+    
+    // ПРЕВРАЩАЕМ ОТНОСИТЕЛЬНУЮ ССЫЛКУ В АБСОЛЮТНУЮ, чтобы она работала из Blob URL
+    // И убираем стиль скрытия кнопки, чтобы в полном просмотре кнопка "Исправить сайт" была видна
+    const editorUrl = window.location.origin + window.location.pathname;
+    htmlContent = htmlContent
+        .replace(/href="editor\.html\?autoload=broken\.html"/g, `href="${editorUrl}?autoload=broken.html"`)
+        .replace('.btn-edit { display: none !important; }', ''); // Разрешаем кнопку в полном просмотре
+
+    const blob = new Blob([htmlContent], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank');
+});
+
+function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+const resizer = document.getElementById('resizer');
+const editorPanel = document.getElementById('editor-panel');
+const previewPanel = document.getElementById('preview-panel');
+let isResizing = false;
+
+resizer.addEventListener('mousedown', (e) => {
+    isResizing = true;
+    resizer.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+});
+
+document.addEventListener('mousemove', (e) => {
+    if (!isResizing) return;
+    const container = document.querySelector('.main-area');
+    const rect = container.getBoundingClientRect();
+    const pct = ((e.clientX - rect.left) / rect.width) * 100;
+    const clamped = Math.min(Math.max(pct, 25), 75);
+    editorPanel.style.width = clamped + '%';
+});
+
+document.addEventListener('mouseup', () => {
+    if (isResizing) {
+        isResizing = false;
+        resizer.classList.remove('dragging');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+    }
+});
+
+function initAutoload() {
+    const params = new URLSearchParams(window.location.search);
+    const fileToLoad = params.get('autoload');
+    
+    let hasSavedProgress = false;
+    ['html','css','js'].forEach(lang => {
+        const saved = localStorage.getItem(STORAGE_KEY + lang);
+        if (saved !== null && saved !== "" && (saved !== DEFAULTS[lang])) {
+            hasSavedProgress = true;
+        }
+    });
+
+    if (fileToLoad && !hasSavedProgress) {
+        const codeToUse = window.INITIAL_BROKEN_HTML || "";
+        const parts = extractParts(codeToUse);
+        
+        currentCode.html = parts.html || DEFAULTS.html;
+        currentCode.css = parts.css || DEFAULTS.css;
+        currentCode.js = parts.js || DEFAULTS.js;
+        
+        if (cm && cm.setValue) cm.setValue(currentCode[currentLang]);
+        else editor.value = currentCode[currentLang];
+        
+        updateStatusBar();
+        updatePreview();
+        saveState();
+        showToast('↺ Загружен оригинальный сломанный сайт');
+    }
+}
+
+
+// ОБНОВЛЕНИЕ ОТЧЕТА ОТЛАДЧИКА (РЕАЛЬНОЕ ВРЕМЯ)
+function updateDebuggerReport() {
+    try {
+        if (!currentCode || !currentCode.css || !currentCode.js) return;
+
+        // Чистим код от комментариев (блочных и однострочных)
+        const cssClean = currentCode.css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+        const jsClean = currentCode.js.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '');
+
+        const tasks = {
+            // Проверка CSS: ищем баги ТОЛЬКО в нужных блоках
+            cursor: !cssClean.match(/\*[^}]*?cursor\s*:\s*wait/i) && !cssClean.match(/body\s*\{[^}]*?cursor\s*:\s*wait/i),
+            layout: !cssClean.match(/body\s*\{[^}]*?scale/i) && !cssClean.match(/body\s*\{[^}]*?118/i),
+            header: !cssClean.match(/header\s*\{[^}]*?z-index\s*:\s*-/i) && !cssClean.match(/header\s*\{[^}]*?jitter/i),
+            grid: !cssClean.match(/\.products-grid\s*\{[^}]*?skew/i), // Теперь только наклон!
+            text: !cssClean.match(/\.product-desc\s*\{[^}]*?#fff/i) && !cssClean.match(/\.product-price\s*\{[^}]*?0\.1rem/i),
+            // Проверка JS
+            logic: !!(jsClean.match(/count\s*\+\+/) || jsClean.match(/count\s*\+=\s*1/) || jsClean.match(/count\s*=\s*count\s*\+\s*1/))
+        };
+
+        console.log("🐞 [DEBUGGER] Проверка задач:", tasks);
+        // console.log("🧪 [CLEAN CSS]:\n", cssClean);
+
+        let doneCount = 0;
+        const taskIds = {
+            cursor: 'task-cursor',
+            layout: 'task-layout',
+            header: 'task-header',
+            grid: 'task-grid',
+            text: 'task-text',
+            logic: 'task-logic'
+        };
+
+        const notebookRaw = localStorage.getItem('notebookState');
+        let notebookState = notebookRaw ? JSON.parse(notebookRaw) : null;
+
+        Object.keys(tasks).forEach(key => {
+            const el = document.getElementById(taskIds[key]);
+            const isCurrentlyFixed = !!tasks[key];
+            if (el) {
+                el.classList.toggle('done', isCurrentlyFixed);
+                el.querySelector('.task-check').textContent = isCurrentlyFixed ? '✓' : '';
+            }
+            if (isCurrentlyFixed) doneCount++;
+
+            const debugKey = key + 'Fix'; 
+            if (notebookState && isCurrentlyFixed && !notebookState.debugTasks[debugKey]) {
+                notebookState.debugTasks[debugKey] = true;
+                notebookState.walletCount += 15;
+                notebookState.debugCoinsEarned += 15;
+                console.log(`✅ [SYNC] Задача ${key} решена! +15 монет.`);
+            }
+        });
+
+        const footer = document.getElementById('debugger-footer');
+        if (footer) footer.innerHTML = `Выполнено: ${doneCount} / 6 <div class="mini-coin" style="margin-left:10px"></div>`;
+        
+        if (notebookState) {
+            localStorage.setItem('notebookState', JSON.stringify(notebookState));
+        }
+    } catch (e) {
+        console.error("❌ [DEBUGGER ERROR]:", e);
+    }
+}
+
+// Управление панелью отладчика
+const dbPanel = document.getElementById('debugger-panel');
+const dbHeader = document.getElementById('debugger-header');
+const dbToggle = document.getElementById('btn-debugger');
+
+function toggleDebugger() {
+    dbPanel.classList.toggle('minimized');
+}
+
+dbHeader.addEventListener('click', toggleDebugger);
+dbToggle.addEventListener('click', toggleDebugger);
+
+// Модифицируем updatePreview, чтобы он вызывал отчет БЕЗОПАСНО
+const originalUpdatePreview = updatePreview;
+updatePreview = function() {
+    originalUpdatePreview();
+    // Запускаем отчет в следующем тике, чтобы не тормозить превью
+    setTimeout(updateDebuggerReport, 0);
+};
+
+// Начальный запуск
+updateDebuggerReport();
+
+const HINTS = {
+    cursor: { tab: 'css', search: 'cursor: wait', msg: 'Кто-то установил курсор ожидания (wait) для всего сайта! Найди это в CSS и удали.' },
+    layout: { tab: 'css', search: 'body {', msg: 'Сайт съехал и уменьшился! Посмотри во вкладке CSS блок "body" — там кто-то баловался с "scale" и "width". Удали эти значения.' },
+    header: { tab: 'css', search: 'header {', msg: 'Шапка сайта прячется или дрожит. В CSS для "header" нужно убрать "z-index: -10" и строчку с "animation".' },
+    grid: { tab: 'css', search: '.products-grid', msg: 'Товары разложили криво. Ищи блок ".products-grid" в CSS: убери там "skewY" и поменяй "display: block" на "display: flex".' },
+    text: { tab: 'css', search: '.product-desc', msg: 'Текст описания пропал, а цены слишком мелкие. В CSS найди ".product-desc" (удали цвет #fff) и ".product-price" (удали слишком мелкий font-size).' },
+    logic: { tab: 'js', search: 'addToCart', msg: 'Корзина не работает! В JS коде функции "addToCart" кто-то явно допустил ошибку в математике (+ +).' }
+};
+
+let hintTimeout;
+function showHint(key) {
+    const hint = HINTS[key];
+    if (!hint) return;
+    
+    if (hint.tab !== currentLang) {
+        switchLang(hint.tab);
+        if (cm && cm.refresh) cm.refresh();
+    }
+    
+    setTimeout(() => {
+        const searchTerm = hint.search.toLowerCase();
+        if (cm && searchTerm) {
+            const content = cm.getValue().toLowerCase();
+            const index = content.indexOf(searchTerm);
+            
+            if (index !== -1) {
+                const pos = cm.posFromIndex(index);
+                const line = pos.line;
+                cm.setCursor(line, 0);
+                cm.scrollIntoView({line: line, char: 0}, 250);
+                cm.addLineClass(line, 'background', 'line-highlight');
+                cm.addLineClass(line, 'wrap', 'line-highlight');
+                
+                showToast(`💡 ${hint.msg} (Строка ${line + 1} подсвечена!)`);
+                
+                setTimeout(() => {
+                    cm.removeLineClass(line, 'background', 'line-highlight');
+                    cm.removeLineClass(line, 'wrap', 'line-highlight');
+                }, 4000);
+            } else {
+                showToast(`💡 Подсказка: ${hint.msg}`);
+            }
+        }
+    }, 200);
+}
+
+console.log('💡 Ctrl+S — быстрое сохранение');
+</script>
+</body>
+</html>
